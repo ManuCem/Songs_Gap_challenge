@@ -855,3 +855,7 @@ body.picking .hero{margin-top:24px}
 .sol.wrote::before{content:attr(data-you);position:absolute;left:50%;bottom:100%;transform:translateX(-50%);margin-bottom:1px;
   font-size:.72em;font-weight:600;line-height:1.2;color:var(--bad);text-decoration:line-through;text-decoration-thickness:1px;white-space:nowrap;
   max-width:16ch;overflow:hidden;text-overflow:ellipsis;pointer-events:none;user-select:none;-webkit-user-select:none}
+
+/* ⏳ play button while the song loads: a spinning ring, clicks ignored */
+.np-play.loading{cursor:progress}
+.np-play.loading::after{content:"";width:24px;height:24px;border-radius:50%;border:3px solid rgba(13,14,17,.18);border-top-color:#0d0e11;animation:spin .8s linear infinite}

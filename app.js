@@ -1285,7 +1285,7 @@ function showReady(){
   const go = () => { if (G.active && G.phase === 'ready') beginTry(); };
   if (G.optionsReady && !G.optionsDone) G.optionsReady.then(go); else go();
   // if the browser blocked the autoplay, say how to start it
-  if (G.s.yt) setTimeout(() => { if (G.active && G.phase === 'playing' && !G.heard && !playing()) toast('▶ Tap play to start the song'); }, 5000);
+  if (G.s.yt) setTimeout(() => { if (G.active && G.phase === 'playing' && !G.heard && !playing()) { setLoading(false); toast('▶ Tap play to start the song'); } }, 5000);
 }
 
 function beginTry(){
@@ -1299,7 +1299,7 @@ function beginTry(){
   });
   setInputsEnabled(true);
   updateHud();
-  if (G.s.yt){ if (playerReady) startPlayback(); else G.pendingStart = true; }
+  if (G.s.yt){ if (playerReady) startPlayback(); else { G.pendingStart = true; setLoading(true); } }
   jumpToGap(true);                     // every try starts on your first open gap
   saveProgress();
 }
@@ -1731,7 +1731,20 @@ function onPlayerError(e){
     toast('The song won’t play here. If you opened the app inside VS Code, use Chrome or Edge instead.');
   }
 }
-function setPlayIcon(on){ $('npPlay').textContent = on ? '⏸' : '▶'; }
+function setPlayIcon(on){ if (!isLoading()) $('npPlay').textContent = on ? '⏸' : '▶'; }
+// ⏳ from 'play' until the song really plays, the button spins and ignores extra clicks (so you can't pause it by accident)
+let loadingT = 0, loadingSince = 0;
+const isLoading = () => $('npPlay').classList.contains('loading');
+function setLoading(on){
+  const b = $('npPlay');
+  clearTimeout(loadingT);
+  if (on === isLoading()) return;
+  b.classList.toggle('loading', on);
+  b.setAttribute('aria-busy', String(on));
+  b.setAttribute('aria-label', on ? 'Loading the song…' : 'Play or pause');
+  if (on){ loadingSince = Date.now(); b.textContent = ''; loadingT = setTimeout(() => { setLoading(false); setPlayIcon(playing()); }, 15000); }
+  else setPlayIcon(playing());
+}
 
 async function setupPlayer(id){
   const has = !!id;
@@ -1757,6 +1770,8 @@ async function setupPlayer(id){
       onReady: () => { playerReady = true; if (G.pendingStart){ G.pendingStart = false; startPlayback(); } },
       onError: onPlayerError,
       onStateChange: e => {
+        if (e.data === 3 && (G.phase === 'playing' || G.done)) setLoading(true);      // buffering
+        else if (e.data !== 3 && e.data !== -1) setLoading(false);                      // playing, paused, ended, ready
         setPlayIcon(e.data === 1);
         if (e.data === 1){
           if (G.phase !== 'playing' && !G.done){ pauseVideo(); return; }   // music only plays during a try
@@ -1778,7 +1793,7 @@ function destroyPlayer(){
   player = null; playerReady = false;
   $('playerHost').replaceChildren();
 }
-function startPlayback(){ try { player.seekTo(0, true); player.playVideo(); } catch {} }
+function startPlayback(){ setLoading(true); try { player.seekTo(0, true); player.playVideo(); } catch {} }
 const playing = () => playerReady && player.getPlayerState?.() === 1;
 function pauseVideo(){ try { if (playerReady) player.pauseVideo(); } catch {} }
 function playVideo(){ try { if (playerReady) player.playVideo(); } catch {} }
@@ -1865,10 +1880,13 @@ function seekAbs(t){
 function rewind(){ seekBy(-5); }
 function togglePlay(){
   if (mpPlayerToggle()) return;
+  // still loading: ignore the click (unless nothing is really loading, e.g. the browser blocked autoplay)
+  if (isLoading() && (Date.now() - loadingSince < 1500 || player?.getPlayerState?.() === 3)) return;
   if (!playerReady) return;
   if (G.phase === 'ready' || G.phase === 'between') return;
   if (G.wait >= 0){ continueListen(); return; }
-  playing() ? player.pauseVideo() : player.playVideo();
+  if (playing()) player.pauseVideo();
+  else { setLoading(true); player.playVideo(); }
 }
 $('npRew').onclick = rewind;
 $('npPlay').onclick = togglePlay;

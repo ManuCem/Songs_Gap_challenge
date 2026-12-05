@@ -2131,7 +2131,10 @@ function renderGeniusMarks(){
     rg.forEach(li => G.solEls[li].classList.add('ann'));
     const btn = h('button', { class: 'gl', type: 'button', title: 'What does it mean? (Genius)', 'aria-label': 'What does it mean? (Genius)', text: '💡',
       onclick: e => { e.stopPropagation(); openGenius(n, rg); } });
-    G.solEls[rg[rg.length - 1]].append(btn);
+    // keep ▶ and 💡 together (never split over two lines)
+    const last = G.solEls[rg[rg.length - 1]], lp = last.querySelector('.lp');
+    if (lp){ let box = lp.parentElement.classList.contains('ctl') ? lp.parentElement : null; if (!box){ box = h('span', { class: 'ctl' }); lp.replaceWith(box); box.append(lp); } box.append(btn); }
+    else last.append(btn);
   }));
 }
 function openGenius(n, rg){

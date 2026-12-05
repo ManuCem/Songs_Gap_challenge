@@ -863,7 +863,11 @@ body.picking .hero{margin-top:24px}
 /* 💡 Genius: annotated lines (light), the open passage (dark, like genius.com), the 💡 button after ▶ */
 #solution .line.ann{background:color-mix(in srgb,var(--text) 7%,transparent)}
 #solution .line.ann-on{background:var(--text);color:var(--bg)}
-#solution .line.ann-on .sol.ok,#solution .line.ann-on .sol.miss{background:transparent}
+/* inside a highlighted passage, your answers keep their dark box so the green/orange/red stay readable */
+#solution .line.ann-on .sol{background:var(--surface)}
+#solution .line.ann-on .sol.wrote::before{background:var(--surface);padding:0 5px;border-radius:5px}
+#solution .line.ann-on .lp,#solution .line.ann-on .gl{background:var(--surface);color:var(--text);opacity:1}
+.ctl{white-space:nowrap}
 .line .gl{display:inline-grid;place-items:center;width:24px;height:24px;margin-left:4px;vertical-align:middle;border-radius:50%;background:var(--surface-2);font-size:.72rem;opacity:.8;transition:opacity .15s,transform .12s;user-select:none;-webkit-user-select:none}
 .line .gl:hover{opacity:1;transform:scale(1.12)}
 #lyrics .gl{display:none}

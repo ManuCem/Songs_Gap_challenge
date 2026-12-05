@@ -148,6 +148,8 @@ const TOKEN = /^([^\p{L}\p{N}']*)([\p{L}\p{N}'](?:.*[\p{L}\p{N}'])?)([^\p{L}\p{N
 const EXPLICIT = /^(n[i1]gg(a|as|az|er|ers)|f+u+c+k\w*|motherf\w*|bitch\w*|shit\w*|bullshit|puss(y|ies)|ass(es|hole|holes)?|dick\w*|cunt\w*|cock\w*|whore\w*|hoes?|slut\w*|fag\w*|retard\w*)$/;
 const isExplicit = core => EXPLICIT.test(norm(core));
 // "fuckin'" → "f****n'": keep the first and last letter, hide the rest
+// swear words are shown in full unless you tick “Hide swear words” (a setting on this device; they're never gaps either way)
+const hideSwears = () => store.get('hideSwears', false);
 const maskWord = core => core.replace(/^(\W*\w)(\w*)(\w)(\W*)$/u, (m, a, mid, z, tail) => a + '*'.repeat(Math.max(1, mid.length)) + z + tail);
 function isEligible(core, inParen, o){
   const w = norm(core);
@@ -659,7 +661,7 @@ function renderSetupControls(){
   $('focusSel').value = o.focus;
   $('optFirst').checked = !!o.firstLetter; $('optSize').checked = !!o.sizeBoxes;
   $('optParens').checked = !!o.skipParens;
-  $('optClean').checked = o.clean !== false;
+  $('optClean').checked = hideSwears();
   // "pause after each line" needs timed lyrics + music
   const canPause = !!(SETUP.song?.times && SETUP.music !== 'off');
   $('optPause').disabled = !canPause;
@@ -691,7 +693,7 @@ $('focusSel').onchange = e => customize('focus', e.target.value);
 $('optFirst').onchange = e => customize('firstLetter', e.target.checked);
 $('optSize').onchange = e => customize('sizeBoxes', e.target.checked);
 $('optParens').onchange = e => { SETUP.opts.skipParens = e.target.checked; };
-$('optClean').onchange = e => { SETUP.opts.clean = e.target.checked; };
+$('optClean').onchange = e => { store.set('hideSwears', e.target.checked); };
 $('setupBack').onclick = () => showView('play');
 
 function ytId(url){
@@ -1094,7 +1096,7 @@ function startGame(s, restore, mp){
     if (!toks){ d.className = sd.className = 'line blank'; }
     else toks.forEach(t => {
       if (!t.gap){
-        const shown = s.opts.clean !== false && t.core && isExplicit(t.core) ? (t.pre || '') + maskWord(t.core) + (t.suf || '') : t.raw;
+        const shown = hideSwears() && t.core && isExplicit(t.core) ? (t.pre || '') + maskWord(t.core) + (t.suf || '') : t.raw;
         d.append(shown + ' '); sd.append(shown + ' '); return;
       }
       const g = { i: G.gaps.length, line: li, answer: t.core, locked: false, hinted: false, xp: false, wrong: null, lockTry: 0, twins: [] };

@@ -2067,7 +2067,7 @@ async function translateSel(text, force){
 // Needs your own free "Client Access Token" from https://genius.com/api-clients.
 // The token goes in the URL (?access_token=): a header would make the browser ask Genius first, and Genius refuses that.
 // =====================================================================
-const GENIUS_TOKEN = '';
+const GENIUS_TOKEN = 'CK4AS8EihSb5RXlLxPMDXI4aQhMdcckGIrR7WsOw28NfSQJJL6k-HjOLzcP1slsP';   // read-only “client access token” (never put the client secret here)
 const geniusCache = new Map();
 async function geniusGet(path, params = {}){
   const r = await fetch(`https://api.genius.com${path}?${new URLSearchParams({ ...params, access_token: GENIUS_TOKEN })}`);
@@ -2096,7 +2096,7 @@ function sameLine(a, b){
   if (!a || !b) return false;
   if (a === b || (b.length >= 10 && a.includes(b)) || (a.length >= 10 && b.includes(a))) return true;
   const A = new Set(a.split(' ')), B = b.split(' ');
-  return B.filter(w => A.has(w)).length / Math.max(A.size, B.length) >= 0.6;
+  return B.filter(w => A.has(w)).length / Math.max(A.size, B.length) >= 0.8;   // ("the other side" ≠ "the outside")
 }
 // every place in the song where an annotated passage (1 line, 2 lines…) appears
 function passageRanges(fragment){

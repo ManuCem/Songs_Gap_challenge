@@ -180,7 +180,7 @@
         </details>
         <h3>Lyrics preview</h3>
         <div class="preview" id="lyricsPreview"></div>
-        <button class="btn small" id="readLyricsBtn" style="margin-top:10px">📖 Read all the lyrics first</button>
+        <button class="btn small" id="readLyricsBtn" style="margin-top:10px">🎧 Listen with all the lyrics first</button>
       </div>
     </div>
     <button class="btn primary big" id="startBtn">I know this one →</button>
@@ -266,6 +266,11 @@
       <aside class="side hidden" id="sideCol">
       <div class="mp-board hidden" id="mpBoard" aria-label="Live scores"></div>
 
+      <div class="trans genius hidden" id="geniusPanel" aria-label="Genius explanation">
+        <div class="tr-head"><b>💡 What it means</b><button class="tr-x" id="geniusClose" aria-label="Close the explanation">✕</button></div>
+        <div id="geniusBody"></div>
+        <p class="gn-credit muted small">Explanations by the Genius community</p>
+      </div>
       <div class="trans hidden" id="transPanel" aria-label="Translation">
         <div class="tr-head">
           <b>🌍 Translate</b>

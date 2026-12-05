@@ -670,13 +670,8 @@ function renderSetupControls(){
 }
 $('optPause').onchange = e => { SETUP.pauseLines = e.target.checked; };
 $('readLyricsBtn').onclick = () => {
-  const song = SETUP.song;
-  openModal(
-    h('h2', { text: '📖 ' + song.title }),
-    h('p', { class: 'muted', text: song.artist || '' }),
-    h('div', { class: 'read-lyrics' }, song.lines.map(l => l ? h('div', { text: l }) : h('div', { class: 'gap-line' }))),
-    h('p', { class: 'hint', text: 'Tip: select any words to translate them once the game starts (🌍).' }),
-    h('div', { class: 'btns' }, h('button', { class: 'btn primary', text: 'Got it, close', onclick: () => closeModal() })));
+  const s = setupSettings();
+  if (s) startGame({ ...s, listen: true, force: [] }, { review: true });   // 🎧 listen mode: no gaps, nothing saved
 };
 $('presetSeg').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -843,14 +838,22 @@ $('ytInput').addEventListener('input', () => {
 
 $('startBtn').onclick = () => {
   const song = SETUP.song;
+  const s = setupSettings();
+  if (!s) return;
+  const c = SETUP.cont; SETUP.cont = null;              // ▶ continuing a game from your history
+  startGame(c ? { ...s, ...c.s } : s, c?.restore);
+};
+// the settings chosen on the setup screen (null + a message if the music isn't ready yet)
+function setupSettings(){
+  const song = SETUP.song;
   const raw = $('ytInput').value.trim();
-  if (raw && !ytId(raw) && SETUP.music !== 'off'){ toast('That doesn’t look like a YouTube link.'); $('ytManual').open = true; $('ytInput').focus(); return; }
+  if (raw && !ytId(raw) && SETUP.music !== 'off'){ toast('That doesn’t look like a YouTube link.'); $('ytManual').open = true; $('ytInput').focus(); return null; }
   const yt = SETUP.music === 'off' ? '' : SETUP.yt;
   if (SETUP.music !== 'off' && !yt){
-    if (SETUP.cands === null){ toast('Still looking for the song… one second.'); return; }
+    if (SETUP.cands === null){ toast('Still looking for the song… one second.'); return null; }
     toast('No music found for this song: choose “🔇 No music” or paste a YouTube link.');
     $('ytManual').open = true;
-    return;
+    return null;
   }
   store.set('prefs', { preset: SETUP.preset, mode: SETUP.mode, opts: SETUP.opts, music: SETUP.music, pauseLines: SETUP.pauseLines, oneShot: SETUP.oneShot });
   const { opts } = SETUP;
@@ -861,9 +864,8 @@ $('startBtn').onclick = () => {
     opts: { density: opts.density, minLen: opts.minLen, focus: opts.focus, firstLetter: opts.firstLetter, sizeBoxes: opts.sizeBoxes, skipParens: opts.skipParens, clean: opts.clean !== false, instant: true },
     seed: newSeed(), yt, music: yt ? 'audio' : 'off', pauseLines: !!(SETUP.pauseLines && yt && song.times), oneShot: SETUP.mode === 'choice' && SETUP.oneShot, ytAlts: alts, offset: SETUP.offset
   };
-  const c = SETUP.cont; SETUP.cont = null;              // ▶ continuing a game from your history
-  startGame(c ? { ...s, ...c.s } : s, c?.restore);
-};
+  return s;
+}
 
 // the game saved on this device ("continue where you left off"), if any
 function localResume(){
@@ -1067,7 +1069,7 @@ function pickSpread(eligible, density, rand, parsed){
 function startGame(s, restore, mp){
   s = normalizeSettings(s);
   const { parsed, eligible } = parseLines(s.lines, s.opts, s.force);
-  if (!eligible.length){ toast('No words to hide with these settings. Try a lower minimum length.'); return false; }
+  if (!eligible.length && !s.listen){ toast('No words to hide with these settings. Try a lower minimum length.'); return false; }
   const rand = rng(s.seed);
   if (s.force) eligible.forEach(t => t.gap = true);
   else pickSpread(eligible, s.opts.density, rand, parsed);
@@ -1084,8 +1086,11 @@ function startGame(s, restore, mp){
     phase: 'ready', tryNo: restore?.tryNo || 1, tries: restore?.tries || [],
     lastChance: false, rewinds: 0,
     tryStart: null, heard: false, xpTotal: restore?.xpTotal || 0, pendingStart: false, finishing: false,
-    mp: mp || null, mpFinished: false, mpHid: false
+    mp: mp || null, mpFinished: false, mpHid: false, genius: null
   });
+  $('view-game').classList.toggle('listen', !!s.listen);
+  closeGenius();
+  $('restartBtn').replaceChildren(s.listen ? '✍️ ' : '↺ ', h('span', { class: 'lbl', text: s.listen ? 'Play it now' : 'Restart' }));
 
   const box = $('lyrics'), solBox = $('solution');
   box.replaceChildren(); solBox.replaceChildren();
@@ -1185,7 +1190,8 @@ function updateHud(){
   $('progress').textContent = `${ok} / ${total} correct`;
   $('pfill').style.width = (total ? ok / total * 100 : 0) + '%';
   $('hintVal').textContent = G.hints;
-  $('tryPill').textContent = G.done ? '🏁 Finished' : `🔁 Try ${G.tryNo}`;
+  $('tryPill').textContent = G.s?.listen ? '🎧 Listening' : G.done ? '🏁 Finished' : `🔁 Try ${G.tryNo}`;
+  if (G.s?.listen) $('progress').textContent = '';
   $('hintBtn').classList.toggle('hidden', !playingPhase);
   $('endTryBtn').classList.toggle('hidden', !playingPhase);
   $('contBtn').classList.toggle('hidden', !(playingPhase && G.wait >= 0));
@@ -1633,7 +1639,7 @@ function refreshSolution(){
 function showTab(name){
   const sol = name === 'solution';
   if (sol && !G.done){ toast('🔒 The solution unlocks after your last try.'); return; }
-  if (sol){ refreshSolution(); closeChoice(); }
+  if (sol){ refreshSolution(); closeChoice(); ensureGenius(); }
   $('challengePane').classList.toggle('hidden', sol);
   $('solutionPane').classList.toggle('hidden', !sol);
   $('tabChallenge').classList.toggle('on', !sol);
@@ -1680,7 +1686,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden){ save
 function restart(){
   if (!G.s) return;
   forgetSave(G.session);
-  const { force, preDone, ...s } = G.s;           // a continued game restarts as a normal new game
+  const { force, preDone, listen, ...s } = G.s;   // a continued game (or listen mode) restarts as a normal new game
   startGame({ ...s, seed: newSeed() });
 }
 $('hintBtn').onclick = () => hint(G.focus);
@@ -2055,6 +2061,102 @@ async function translateSel(text, force){
         m.definitions[0]?.example ? h('div', { class: 'tr-ex', text: '“' + m.definitions[0].example + '”' }) : null)));
   } catch { if (seq === trSeq) dict.textContent = 'Couldn’t load the dictionary right now.'; }
 }
+
+// =====================================================================
+// 💡 Genius: what the lyrics mean, explained by the Genius community (free API)
+// Needs your own free "Client Access Token" from https://genius.com/api-clients.
+// The token goes in the URL (?access_token=): a header would make the browser ask Genius first, and Genius refuses that.
+// =====================================================================
+const GENIUS_TOKEN = '';
+const geniusCache = new Map();
+async function geniusGet(path, params = {}){
+  const r = await fetch(`https://api.genius.com${path}?${new URLSearchParams({ ...params, access_token: GENIUS_TOKEN })}`);
+  if (!r.ok) throw new Error('Genius ' + r.status);
+  return (await r.json()).response || {};
+}
+const gnorm = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘`]/g, "'").replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim();
+async function geniusSong(title, artist){
+  const res = await geniusGet('/search', { q: `${cleanTitle(title)} ${primaryArtist(artist)}` });
+  const hits = (res.hits || []).filter(x => x.type === 'song').map(x => x.result);
+  const t = gnorm(cleanTitle(title)), a = gnorm(primaryArtist(artist));
+  return hits.find(x => gnorm(x.title).includes(t) && gnorm((x.primary_artist?.name || '') + ' ' + (x.artist_names || '')).includes(a))
+    || hits.find(x => gnorm(x.title).includes(t)) || null;
+}
+async function geniusReferents(id){
+  const all = [];
+  for (let page = 1; page <= 6; page++){
+    const list = (await geniusGet('/referents', { song_id: id, text_format: 'plain', per_page: 50, page })).referents || [];
+    all.push(...list);
+    if (list.length < 50) break;
+  }
+  return all.filter(r => !r.is_description && r.annotations?.length && r.fragment);
+}
+// does a lyric line (from LRCLIB) say the same as a line of the Genius passage?
+function sameLine(a, b){
+  if (!a || !b) return false;
+  if (a === b || (b.length >= 10 && a.includes(b)) || (a.length >= 10 && b.includes(a))) return true;
+  const A = new Set(a.split(' ')), B = b.split(' ');
+  return B.filter(w => A.has(w)).length / Math.max(A.size, B.length) >= 0.6;
+}
+// every place in the song where an annotated passage (1 line, 2 lines…) appears
+function passageRanges(fragment){
+  const F = fragment.split('\n').map(x => x.trim()).filter(x => x && !/^\[.*\]$/.test(x)).map(gnorm).filter(Boolean);
+  if (!F.length) return [];
+  const L = G.s.lines.map(gnorm), idx = L.map((l, i) => l ? i : -1).filter(i => i >= 0), out = [];
+  for (let k = 0; k + F.length <= idx.length; k++){
+    if (F.every((f, j) => sameLine(L[idx[k + j]], f))) out.push(idx.slice(k, k + F.length));
+  }
+  return out;
+}
+async function ensureGenius(){
+  if (!GENIUS_TOKEN || G.genius || !G.s?.title) return;
+  const s = G.s, key = (s.artist + '|' + s.title).toLowerCase();
+  G.genius = { loading: true, items: [] };
+  try {
+    let data = geniusCache.get(key);
+    if (!data){
+      const song = await geniusSong(s.title, s.artist);
+      data = song ? { url: song.url, referents: await geniusReferents(song.id) } : { referents: [] };
+      geniusCache.set(key, data);
+    }
+    if (G.s !== s) return;
+    G.genius = { url: data.url, items: data.referents.map(r => ({ r, ranges: passageRanges(r.fragment) })).filter(x => x.ranges.length) };
+    renderGeniusMarks();
+  } catch (e){ console.warn('Genius:', e); if (G.s === s) G.genius = { items: [] }; }
+}
+// annotated lines get a light highlight; the last line of each passage gets 💡 right after ▶
+function renderGeniusMarks(){
+  G.solEls.forEach(el => { el.classList.remove('ann', 'ann-on'); el.querySelectorAll('.gl').forEach(b => b.remove()); });
+  (G.genius?.items || []).forEach((it, n) => it.ranges.forEach(rg => {
+    rg.forEach(li => G.solEls[li].classList.add('ann'));
+    const btn = h('button', { class: 'gl', type: 'button', title: 'What does it mean? (Genius)', 'aria-label': 'What does it mean? (Genius)', text: '💡',
+      onclick: e => { e.stopPropagation(); openGenius(n, rg); } });
+    G.solEls[rg[rg.length - 1]].append(btn);
+  }));
+}
+function openGenius(n, rg){
+  const it = G.genius.items[n], r = it.r, a = r.annotations[0];
+  G.solEls.forEach(el => el.classList.remove('ann-on'));
+  rg.forEach(li => G.solEls[li].classList.add('ann-on'));          // the whole passage, like on Genius
+  const body = String(a.body?.plain || '').split(/\n{2,}/).map(p => p.trim()).filter(Boolean);
+  const people = a.authors?.length || 0;
+  $('geniusBody').replaceChildren(
+    h('div', { class: 'tr-src gn-quote', text: rg.map(li => G.s.lines[li]).join('\n') }),
+    h('div', { class: 'gn-body' }, body.length ? body.map(p => h('p', { text: p })) : h('p', { class: 'muted', text: 'No text for this explanation.' })),
+    h('div', { class: 'gn-foot muted small' },
+      a.state === 'accepted' || r.classification === 'accepted' ? '✅ Genius Annotation' : '🕓 Unreviewed annotation',
+      people ? ` · ${people} contributor${people === 1 ? '' : 's'}` : '',
+      a.votes_total ? ` · 👍 ${a.votes_total}` : '',
+      ' · ', h('a', { href: a.url || r.url || G.genius.url || 'https://genius.com', target: '_blank', rel: 'noopener noreferrer', text: 'Read on Genius ↗' })));
+  $('geniusPanel').classList.remove('hidden');
+  refreshSide();
+}
+function closeGenius(){
+  $('geniusPanel').classList.add('hidden');
+  G.solEls?.forEach(el => el.classList.remove('ann-on'));
+  refreshSide();
+}
+$('geniusClose').onclick = closeGenius;
 
 // =====================================================================
 // share link, print worksheet
@@ -3252,7 +3354,7 @@ function renderBoard(){
 }
 // right-hand column: live scores (multiplayer) + translator (after the game)
 function refreshSide(){
-  const board = !!(G.mp && MP.code), tr = !$('transPanel').classList.contains('hidden');
+  const board = !!(G.mp && MP.code), tr = !$('transPanel').classList.contains('hidden') || !$('geniusPanel').classList.contains('hidden');
   $('mpBoard').classList.toggle('hidden', !board);
   $('sideCol').classList.toggle('hidden', !(board || tr));
   $('gameGrid').classList.toggle('with-side', board || tr);

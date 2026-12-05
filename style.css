@@ -859,3 +859,18 @@ body.picking .hero{margin-top:24px}
 /* ⏳ play button while the song loads: a spinning ring, clicks ignored */
 .np-play.loading{cursor:progress}
 .np-play.loading::after{content:"";width:24px;height:24px;border-radius:50%;border:3px solid rgba(13,14,17,.18);border-top-color:#0d0e11;animation:spin .8s linear infinite}
+
+/* 💡 Genius: annotated lines (light), the open passage (dark, like genius.com), the 💡 button after ▶ */
+#solution .line.ann{background:color-mix(in srgb,var(--text) 7%,transparent)}
+#solution .line.ann-on{background:var(--text);color:var(--bg)}
+#solution .line.ann-on .sol.ok,#solution .line.ann-on .sol.miss{background:transparent}
+.line .gl{display:inline-grid;place-items:center;width:24px;height:24px;margin-left:4px;vertical-align:middle;border-radius:50%;background:var(--surface-2);font-size:.72rem;opacity:.8;transition:opacity .15s,transform .12s;user-select:none;-webkit-user-select:none}
+.line .gl:hover{opacity:1;transform:scale(1.12)}
+#lyrics .gl{display:none}
+.gn-quote{white-space:pre-line}
+.gn-body p{margin:0 0 10px;line-height:1.55;white-space:pre-line}
+.gn-body p:last-child{margin-bottom:0}
+.gn-foot a{color:var(--text);font-weight:600}
+.gn-credit{margin:0}
+/* 🎧 listen mode: just the lyrics + the song (no tabs, no score legend) */
+.listen .tabs,.listen #solutionPane .legend{display:none}
